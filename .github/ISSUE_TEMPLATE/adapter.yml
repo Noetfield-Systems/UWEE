@@ -1,0 +1,14 @@
+name: Adapter or integration
+description: Propose a reproducible integration with a web execution tool
+title: "[Adapter] "
+body:
+  - type: textarea
+    attributes:
+      label: Real use case and expected outcome
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction, version, authorization, and evidence
+    validations:
+      required: true

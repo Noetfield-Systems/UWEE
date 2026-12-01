@@ -1,0 +1,20 @@
+[
+  {
+    "runner": "illustrative-a",
+    "verified": true,
+    "elapsedMs": 50,
+    "costUsd": null
+  },
+  {
+    "runner": "illustrative-a",
+    "verified": false,
+    "elapsedMs": 80,
+    "costUsd": null
+  },
+  {
+    "runner": "illustrative-b",
+    "verified": true,
+    "elapsedMs": 30,
+    "costUsd": null
+  }
+]

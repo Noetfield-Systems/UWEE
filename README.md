@@ -1,6 +1,8 @@
 # UWEE — Universal Web Execution Engine
 
-**Give agents a reliable, economical way to operate the web.**
+**Learn once. Execute anywhere.**
+
+A portable execution toolkit for verified, reusable web capabilities.
 
 UWEE is an outcome-oriented, provider-independent web execution toolkit. Choose the simplest capable execution path, verify the result, and reuse deterministic skills rather than repeatedly asking a model to rediscover the same workflow.
 
@@ -35,6 +37,15 @@ node bin/uwee.mjs run --url https://example.com --expect "Example Domain" --brow
 - Deterministic skill manifests, local fixture demo and automated test suite.
 
 This is an early reference implementation, not a hosted product or a general autonomous computer-use agent. No measured superiority, production isolation, live integrations or guaranteed savings are claimed. Browser allowlists are best-effort request controls, not a security sandbox. Run untrusted websites in isolated environments. Do not expose the local CLI as a multi-tenant network service.
+
+## v0.2 reference additions
+
+- Normalized receipt profiler (includes failures, unknown costs remain unknown).
+- Explicit multi-step read-only skill compiler with digest and scoped replay.
+- HTTP-to-Chromium fallback, local configured MCP tool, static markup readiness checks.
+- Agent Skill instructions and a 100-step local replay demo.
+
+Run `npm run compiler-demo` or `node bin/uwee.mjs profile --file examples/receipts.json`. See [v0.2 guide](docs/V02.md) for commands, scope and limitations. No native competitor import, automatic learning, production isolation or proven savings yet.
 
 ## Architecture
 

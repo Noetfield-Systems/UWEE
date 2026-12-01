@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture} from '../examples/fixture.mjs';
+import {compile,inspect,executeSkill} from '../src/compiler.mjs';
+import {profile} from '../src/profiler.mjs';
+import {autoRun} from '../src/router.mjs';
+import {inspectMarkup} from '../src/readiness.mjs';
+import {toolForSkill} from '../src/tools.mjs';
+test('compile/replay two verified steps, scope, tamper, false oracle',async()=>{const f=await fixture();try{
+ const i={url:f.url,expect:'UWEE verified fixture'};const {artifact}=await compile('fixture',[i,i]);
+ assert.equal(inspect(artifact).steps.length,2);
+ await assert.rejects(executeSkill(artifact,{allowedOrigins:[]}));
+ assert.throws(()=>inspect({...artifact,name:'tampered'}));
+ assert.equal((await executeSkill(artifact,{allowedOrigins:[f.url]})).verified,true);
+ await assert.rejects(compile('bad',[{...i,expect:'missing'}]));
+ const t=toolForSkill(artifact,[f.url]);assert.equal(t.descriptor.name,'fixture');assert.equal((await t.invoke({})).verified,true);await assert.rejects(t.invoke({url:'x'}));
+ }finally{await f.close();}});
+test('profiler includes failures and does not price unknown cost',()=>{const a=profile([{runner:'a',verified:true,elapsedMs:10,costUsd:1},{runner:'a',verified:false,elapsedMs:20,costUsd:2},{runner:'b',verified:true,elapsedMs:1,costUsd:null}]);assert.equal(a[0].costPerVerifiedUsd,3);assert.equal(a[0].successRate,.5);assert.equal(a[1].costPerVerifiedUsd,null);assert.equal(a[1].unknownCostCount,1);assert.throws(()=>profile([{runner:'x',verified:true,elapsedMs:-1,costUsd:null}]));});
+test('auto route succeeds HTTP without browser and rejects unauthorized origin',async()=>{const f=await fixture();try{const i={url:f.url,expect:'UWEE verified fixture'};assert.equal((await autoRun(i,{allowedOrigins:[f.url]})).route,'http');await assert.rejects(autoRun(i,{allowedOrigins:[]}));}finally{await f.close();}});
+test('readiness presence not a compliance score',()=>{const a=inspectMarkup('<html lang="en"><title>Example</title><main><h1>Hi</h1></main></html>');assert.equal(a.present,4);assert.equal(a.total,5);});
