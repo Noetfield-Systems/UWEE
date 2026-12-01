@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 — interactive browser harness
+- Local named sessions, snapshots, reference actions, screenshots, visible text verification, scope checks and idle teardown. Chromium CI; other engine selectors not yet commissioned.
+
+
 ## 0.2.0 — execution compiler reference
 - Normalized profiler, explicit verified sequence compiler, scoped replay, auto route, static markup checks, local MCP reference and agent skill instructions.
 - No package release or live provider claim.

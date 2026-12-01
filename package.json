@@ -1,6 +1,6 @@
 {
   "name": "uwee-local",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Universal Web Execution Engine reference implementation",
@@ -10,12 +10,14 @@
   },
   "bin": {
     "uwee": "bin/uwee.mjs",
-    "uwee-mcp": "bin/uwee-mcp.mjs"
+    "uwee-mcp": "bin/uwee-mcp.mjs",
+    "uwee-browser": "bin/uwee-browser.mjs"
   },
   "scripts": {
     "test": "node --test",
     "demo": "node examples/demo.mjs",
     "bench": "node examples/benchmark.mjs",
-    "compiler-demo": "node examples/compiler-demo.mjs"
+    "compiler-demo": "node examples/compiler-demo.mjs",
+    "acceptance:interactive": "node acceptance/interactive.mjs"
   }
 }

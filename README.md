@@ -30,6 +30,20 @@ npx playwright install chromium
 node bin/uwee.mjs run --url https://example.com --expect "Example Domain" --browser
 ```
 
+## Interactive browser (v0.3)
+
+```sh
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+npm link
+uwee browser open https://example.com --session demo
+uwee browser snapshot --session demo
+uwee browser screenshot example.png --session demo
+uwee browser close --session demo
+```
+
+Named live browser sessions, element refs, click/fill/press/select/check, text, navigation, screenshots and visible-text verification. See [interactive guide](docs/INTERACTIVE.md). Linux/macOS; no account required. Scope fixed at launch, no production isolation claim.
+
 ## What exists now
 
 - Typed-in-spirit versioned mission contract and bounded read-only HTTP execution.
@@ -63,7 +77,7 @@ Read [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [benchmar
 
 ## Direction
 
-The full product ambition includes authorized interactive browser sessions, multi-engine routing, action and observation contracts, model-independent execution, persistent operational knowledge, parallel execution and local/optional hosted deployment. The current reference remains read-only. Regression testing is one use case, not the product category.
+The full product ambition includes authorized interactive browser sessions, multi-engine routing, action and observation contracts, model-independent execution, persistent operational knowledge, parallel execution and local/optional hosted deployment. The original mission path remains read-only; v0.3 introduces a separate interactive local harness. Regression testing is one use case, not the product category.
 
 See [product vision](docs/PRODUCT-VISION.md).
 

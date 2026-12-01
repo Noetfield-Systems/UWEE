@@ -8,6 +8,9 @@ import {autoRun} from '../src/router.mjs';
 import {inspectMarkup} from '../src/readiness.mjs';
 const json=async path=>JSON.parse(await readFile(path,'utf8'));
 const out=x=>console.log(JSON.stringify(x,null,2));
+if(process.argv[2]==='browser'){
+ try{const {main}=await import('./uwee-browser.mjs');await main(process.argv.slice(3));}catch(e){console.error(e.message);process.exitCode=2;}
+}else{
 try{
  const {values:v,positionals:p}=parseArgs({allowPositionals:true,options:{url:{type:'string'},expect:{type:'string'},browser:{type:'boolean'},help:{type:'boolean'},file:{type:'string'},origin:{type:'string',multiple:true},name:{type:'string'}}});
  const input={url:v.url,expect:v.expect,mode:v.browser?'browser':'http'};
@@ -23,3 +26,5 @@ try{
  else throw Error('unknown command');
  if(result?.verified===false)process.exitCode=1;
 }catch(e){console.error('Invalid input or execution failed');process.exitCode=2;}
+
+}
