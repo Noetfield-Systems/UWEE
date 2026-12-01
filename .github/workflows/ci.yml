@@ -47,7 +47,7 @@ jobs:
           curl --fail --location --retry 2 https://github.com/lightpanda-io/browser/releases/download/nightly/lightpanda-x86_64-linux -o "$RUNNER_TEMP/lightpanda"
           chmod +x "$RUNNER_TEMP/lightpanda"
           sha256sum "$RUNNER_TEMP/lightpanda"
-          "$RUNNER_TEMP/lightpanda" --version
+          "$RUNNER_TEMP/lightpanda" version
       - run: npm run acceptance:lightpanda
         env:
           LIGHTPANDA_BINARY: ${{ runner.temp }}/lightpanda
