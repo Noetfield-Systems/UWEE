@@ -1,0 +1,19 @@
+{
+  "name": "uwee-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Universal Web Execution Engine reference implementation",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "uwee": "bin/uwee.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node examples/demo.mjs",
+    "bench": "node examples/benchmark.mjs"
+  }
+}

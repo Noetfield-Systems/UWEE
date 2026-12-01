@@ -1,0 +1,2 @@
+# Contributing
+Node 22+, npm test, npm run demo. Open a small PR with problem, fixture, failure test, change and evidence. New adapters must declare capabilities, timeout and verification limits. No secret-bearing fixtures, unsolicited automation, star exchanges or unsupported claims. Maintainers review API compatibility, reproducibility and dependency licenses. English public documentation; respectful community discussion.

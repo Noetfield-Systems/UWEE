@@ -1,0 +1,2 @@
+# Security
+Supported: development reference only. Report vulnerabilities using the repository's private vulnerability reporting feature if enabled; otherwise request a private maintainer channel without posting exploit details or secrets. Do not use the reference as an internet-facing service. Never commit credentials. Browser restrictions are best effort and not tenant isolation. Prompt injection, redirects, DNS rebinding, authenticated sessions and external side effects require additional deployment controls. No automated bypass of access controls.

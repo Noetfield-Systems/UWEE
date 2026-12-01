@@ -1,0 +1,3 @@
+# Skill protocol v1
+The reference compiler serializes an explicitly provided deterministic read-only mission, not a learned workflow. Replay revalidates all inputs and rechecks content. Example: {"version":1,"kind":"read-only-expect","input":{"url":"https://example.com","expect":"Example Domain","mode":"http","origins":["https://example.com"],"timeoutMs":10000,"maxBytes":262144}}.
+Never store credentials, tokens, customer identifiers or private content in shared skills. Planned compiler: trace -> typed steps -> preconditions -> secret references -> tests -> provenance -> version -> dry-run -> replay -> repair proposal. No automatic promotion of repaired write operations without verification.
