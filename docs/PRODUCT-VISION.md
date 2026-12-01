@@ -1,0 +1,8 @@
+# UWEE product vision
+UWEE is a standalone, global, open-source agent-native web execution runtime. It is not a sales automation project, testing-only product or mandatory component of another operating system. Internal consumers use the same versioned interfaces as external developers.
+
+Target: learn and execute across direct API/MCP, HTTP, lightweight engines, full browsers, semantic AI and visual computer use; maintain scoped sessions, verified outcomes, repeatable skills and evidence-based cost and reliability routing. Local-first CLI/SDK/MCP; optional hosted execution. All interactive action support, engine integrations, learning, concurrency and hosted components remain roadmap unless demonstrated in code and tests.
+
+Ecosystem references include Browser Use, Vercel agent-browser, Kitesurf, Lightpanda, Obscura, Moli, Browserbase, Stagehand, Steel, Kernel, Playwright MCP, Anchor Browser, Hyperbrowser, Browserless, Notte, Browser Harness, Tencent BrowserSkill, Webwright, OpenCLI, BrowserGym and WebArena. They are potential competitors, dependencies, partners or benchmark references by layer, not endorsements or verified integrations. Compare matched workloads, versioned APIs, licenses, cost, latency and verified success. No unsupported novelty or superiority claim.
+
+Next engineering: complete standalone interactive harness with scoped sessions and structured observations; validate multiple engines against common tasks; improve trace, learning, verification and distribution. Keep existing reference tests and local quickstart working. Build a useful product for global developers first.

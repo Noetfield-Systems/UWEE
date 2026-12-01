@@ -2,7 +2,9 @@
 
 **Learn once. Execute anywhere.**
 
-A portable execution toolkit for verified, reusable web capabilities.
+An independent, open-source multi-engine web execution runtime for AI agents.
+
+Our goal is a standalone runtime that combines direct APIs, lightweight browser engines, full browsers, agent intelligence and reusable verified skills. No proprietary company OS, internal CRM or hosted account is required to use the open core.
 
 UWEE is an outcome-oriented, provider-independent web execution toolkit. Choose the simplest capable execution path, verify the result, and reuse deterministic skills rather than repeatedly asking a model to rediscover the same workflow.
 
@@ -60,6 +62,10 @@ Mission -> validate -> capability router -> HTTP / Chromium
 Read [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [benchmark methodology](docs/BENCHMARK.md), [skill protocol](docs/SKILLS.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 
 ## Direction
+
+The full product ambition includes authorized interactive browser sessions, multi-engine routing, action and observation contracts, model-independent execution, persistent operational knowledge, parallel execution and local/optional hosted deployment. The current reference remains read-only. Regression testing is one use case, not the product category.
+
+See [product vision](docs/PRODUCT-VISION.md).
 
 API/MCP-first discovery, lightweight browser adapters, semantic execution, verified skill replay, explicit budgets, independent verification and portable receipts. These are planned, not implemented unless listed above.
 
