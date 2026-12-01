@@ -20,3 +20,5 @@ export async function run(input,{adapters=[httpAdapter,browserAdapter],verifier=
  }
  return {version:1,id:m.id,verified:false,attempts,elapsedMs:Math.round(performance.now()-started),costUsd:null};
 }
+
+export {checkReferenceBrief} from './reference-brief.mjs';
