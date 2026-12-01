@@ -8,14 +8,16 @@ import {autoRun} from '../src/router.mjs';
 import {inspectMarkup} from '../src/readiness.mjs';
 const json=async path=>JSON.parse(await readFile(path,'utf8'));
 const out=x=>console.log(JSON.stringify(x,null,2));
-if(process.argv[2]==='browser'){
+if(process.argv[2]==='native'){
+ try{const {native}=await import('../src/upstream.mjs');process.exitCode=await native(process.argv.slice(3));}catch(e){console.error(e.message);process.exitCode=2;}
+}else if(process.argv[2]==='browser'){
  try{const {main}=await import('./uwee-browser.mjs');await main(process.argv.slice(3));}catch(e){console.error(e.message);process.exitCode=2;}
 }else{
 try{
  const {values:v,positionals:p}=parseArgs({allowPositionals:true,options:{url:{type:'string'},expect:{type:'string'},browser:{type:'boolean'},help:{type:'boolean'},file:{type:'string'},origin:{type:'string',multiple:true},name:{type:'string'}}});
  const input={url:v.url,expect:v.expect,mode:v.browser?'browser':'http'};
  let result;
- if(v.help||!p.length){console.log('uwee run --url URL --expect TEXT [--browser] | auto --url URL --expect TEXT --origin ORIGIN | compile --name NAME --file STEPS.json | replay --file SKILL.json --origin ORIGIN | inspect --file SKILL.json | profile --file RECEIPTS.json | readiness --file PAGE.html');}
+ if(v.help||!p.length){console.log('uwee native [agent-browser arguments] | uwee run --url URL --expect TEXT [--browser] | auto --url URL --expect TEXT --origin ORIGIN | compile --name NAME --file STEPS.json | replay --file SKILL.json --origin ORIGIN | inspect --file SKILL.json | profile --file RECEIPTS.json | readiness --file PAGE.html');}
  else if(p[0]==='run'){result=await run(input);out(result);}
  else if(p[0]==='auto'){result=await autoRun(input,{allowedOrigins:v.origin});out(result);}
  else if(p[0]==='compile'){const r=await compile(v.name,await json(v.file));out(r.artifact);}

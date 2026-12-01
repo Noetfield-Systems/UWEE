@@ -28,3 +28,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node acceptance/browser.mjs
       - run: npm run acceptance:interactive
+      - run: npm run acceptance:upstream

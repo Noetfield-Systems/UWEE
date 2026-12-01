@@ -8,6 +8,20 @@ Our goal is a standalone runtime that combines direct APIs, lightweight browser 
 
 UWEE is an outcome-oriented, provider-independent web execution toolkit. Choose the simplest capable execution path, verify the result, and reuse deterministic skills rather than repeatedly asking a model to rediscover the same workflow.
 
+## Upstream-first browser runtime (preview)
+
+UWEE directly reuses the pinned [Vercel agent-browser](https://github.com/vercel-labs/agent-browser) 0.45.0 runtime (Apache-2.0) instead of rebuilding its browser commands. The `native` subcommand forwards arguments to the installed upstream CLI without a shell. All native capabilities belong to upstream; UWEE-specific routing and reusable skills remain separate. Use explicit authorization; native mode does not inherit UWEE's reference origin filter or verifier.
+
+```sh
+npm install --include=optional
+node bin/uwee.mjs native install
+node bin/uwee.mjs native open https://example.com
+node bin/uwee.mjs native snapshot
+node bin/uwee.mjs native close
+```
+
+See [upstream reuse](docs/UPSTREAM.md). The existing reference commands remain supported.
+
 ## Quickstart
 
 Node.js 22+. No API keys or dependencies for the HTTP path.

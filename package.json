@@ -18,6 +18,10 @@
     "demo": "node examples/demo.mjs",
     "bench": "node examples/benchmark.mjs",
     "compiler-demo": "node examples/compiler-demo.mjs",
-    "acceptance:interactive": "node acceptance/interactive.mjs"
+    "acceptance:interactive": "node acceptance/interactive.mjs",
+    "acceptance:upstream": "node acceptance/upstream.mjs"
+  },
+  "optionalDependencies": {
+    "agent-browser": "0.45.0"
   }
 }
