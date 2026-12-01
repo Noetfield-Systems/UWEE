@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — ecosystem preview
+- Native MCP and CDP acceptance, upstream flow capsule and external engine commissioning tests.
+- GitHub preview release workflow and agent configuration guide.
+
+
 ## 0.4.0 — upstream-first product preview
 - Delegate setup, diagnostics and MCP to pinned native runtime.
 - Portable exact-value read-only capsule: HTTP and native routes, digest, receipts and fallback.

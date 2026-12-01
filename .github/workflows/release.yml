@@ -1,0 +1,50 @@
+name: Public preview release
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run acceptance:package
+      - id: pack
+        run: |
+          mkdir -p release
+          npm pack --pack-destination release
+          (cd release && sha256sum *.tgz > SHA256SUMS)
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-package
+          path: release/
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-package
+          path: release
+      - name: Publish immutable preview if absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Release already exists; not replacing assets"; exit 0; fi
+          gh release create "$tag" release/*.tgz release/SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "UWEE $VERSION preview" --notes "Local-first preview. Install the attached tarball using npm install -g. See README and CI for verified capabilities and limitations. Not an npm registry publication."

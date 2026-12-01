@@ -1,0 +1,3 @@
+# Developer launch kit
+Launch only verified release scope. Install tarball from GitHub Releases and show actual CLI, native interaction, MCP and portable outcomes where tests pass. Use CI logs as reproducible evidence, not as proof of production parity. For external distribution use permitted channels and founder-written Show HN; no automated votes, stars or fake accounts.
+Suggested technical demo sequence: install -> native snapshot -> actual MCP action -> record flow -> replay -> independent oracle -> compare HTTP/native exact-value receipt. Reproduce via acceptance scripts with pinned upstream; nightly Lightpanda binary digest recorded. No fabricated video, user count, performance comparison, or claim of published registry package.

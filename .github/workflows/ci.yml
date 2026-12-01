@@ -31,3 +31,23 @@ jobs:
       - run: npm run acceptance:upstream
       - run: npm run acceptance:capsule
       - run: npm run acceptance:package
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 @modelcontextprotocol/sdk@1.26.0
+      - run: npm run acceptance:ecosystem
+      - run: npm run acceptance:flow
+  lightpanda:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --include=optional --package-lock=false
+      - name: Fetch official Lightpanda nightly (record binary digest)
+        run: |
+          curl --fail --location --retry 2 https://github.com/lightpanda-io/browser/releases/download/nightly/lightpanda-x86_64-linux -o "$RUNNER_TEMP/lightpanda"
+          chmod +x "$RUNNER_TEMP/lightpanda"
+          sha256sum "$RUNNER_TEMP/lightpanda"
+          "$RUNNER_TEMP/lightpanda" --version
+      - run: npm run acceptance:lightpanda
+        env:
+          LIGHTPANDA_BINARY: ${{ runner.temp }}/lightpanda

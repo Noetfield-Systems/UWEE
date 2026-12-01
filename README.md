@@ -8,7 +8,7 @@ Our goal is a standalone runtime that combines direct APIs, lightweight browser 
 
 UWEE is an outcome-oriented, provider-independent web execution toolkit. Choose the simplest capable execution path, verify the result, and reuse deterministic skills rather than repeatedly asking a model to rediscover the same workflow.
 
-## Get started — v0.4 preview
+## Get started — v0.5 preview
 
 Install from source (Node 22+, supported native platform):
 
@@ -36,6 +36,10 @@ node bin/uwee.mjs native close
 ```
 
 See [upstream reuse](docs/UPSTREAM.md). The existing reference commands remain supported.
+
+## Agent integration and recording
+
+See [agent setup](docs/AGENT-SETUP.md) for native MCP, Chrome CDP attachment, lightweight engines and upstream flow recording. Use `uwee flow-seal` and `uwee flow-run` to bind an existing upstream flow to a separate HTTP exact-value oracle. Explicit authorization and trusted local flow are required; uncertain effects are never automatically retried. See [launch kit](docs/LAUNCH.md) and CI for verified support.
 
 ## Portable outcomes
 
