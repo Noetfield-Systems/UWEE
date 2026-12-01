@@ -8,6 +8,21 @@ Our goal is a standalone runtime that combines direct APIs, lightweight browser 
 
 UWEE is an outcome-oriented, provider-independent web execution toolkit. Choose the simplest capable execution path, verify the result, and reuse deterministic skills rather than repeatedly asking a model to rediscover the same workflow.
 
+## Get started — v0.4 preview
+
+Install from source (Node 22+, supported native platform):
+
+```sh
+npm install -g github:Noetfield-Systems/UWEE
+uwee setup
+uwee doctor
+uwee native --session demo open https://example.com
+uwee native --session demo snapshot
+uwee native --session demo close
+```
+
+`setup` and `doctor` delegate to upstream; `uwee mcp` starts the upstream MCP server. No account needed for local browser. Agent configuration: use `uwee mcp` as the stdio command, or read [UWEE agent skill](skills/uwee/SKILL.md). Registry publishing and real external clients are not yet verified. GitHub global install example is a target path; CI checks a clean npm tarball install.
+
 ## Upstream-first browser runtime (preview)
 
 UWEE directly reuses the pinned [Vercel agent-browser](https://github.com/vercel-labs/agent-browser) 0.45.0 runtime (Apache-2.0) instead of rebuilding its browser commands. The `native` subcommand forwards arguments to the installed upstream CLI without a shell. All native capabilities belong to upstream; UWEE-specific routing and reusable skills remain separate. Use explicit authorization; native mode does not inherit UWEE's reference origin filter or verifier.
@@ -21,6 +36,12 @@ node bin/uwee.mjs native close
 ```
 
 See [upstream reuse](docs/UPSTREAM.md). The existing reference commands remain supported.
+
+## Portable outcomes
+
+A local read-only capsule describes an expected exact string and two same-origin routes (documented HTTP endpoint and native browser page). Seal, run either route or try HTTP then native when the exact-value check fails. No automatic learning, write replay or monetary optimization claim.
+
+See [capsule guide](docs/CAPSULES.md). Existing reference APIs remain available.
 
 ## Quickstart
 

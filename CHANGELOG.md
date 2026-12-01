@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — upstream-first product preview
+- Delegate setup, diagnostics and MCP to pinned native runtime.
+- Portable exact-value read-only capsule: HTTP and native routes, digest, receipts and fallback.
+- Packaged exports and clean tarball installation checks.
+
+
 ## 0.3.0 — interactive browser harness
 - Local named sessions, snapshots, reference actions, screenshots, visible text verification, scope checks and idle teardown. Chromium CI; other engine selectors not yet commissioned.
 
