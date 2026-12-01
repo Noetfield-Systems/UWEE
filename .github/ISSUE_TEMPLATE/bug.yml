@@ -1,0 +1,14 @@
+name: Bug report
+description: Reproduce a runtime or skill failure
+title: "[Bug] "
+body:
+  - type: textarea
+    attributes:
+      label: Reproduction with redacted fixture and expected outcome
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Actual result and environment
+    validations:
+      required: true

@@ -1,8 +1,25 @@
 #!/usr/bin/env node
 import {parseArgs} from 'node:util';
+import {readFile} from 'node:fs/promises';
 import {run} from '../src/index.mjs';
+import {compile,executeSkill,inspect} from '../src/compiler.mjs';
+import {profile} from '../src/profiler.mjs';
+import {autoRun} from '../src/router.mjs';
+import {inspectMarkup} from '../src/readiness.mjs';
+const json=async path=>JSON.parse(await readFile(path,'utf8'));
+const out=x=>console.log(JSON.stringify(x,null,2));
 try{
- const {values,positionals}=parseArgs({allowPositionals:true,options:{url:{type:'string'},expect:{type:'string'},browser:{type:'boolean'},help:{type:'boolean'}}});
- if(values.help||positionals[0]!=='run'){console.log('Usage: node bin/uwee.mjs run --url URL --expect TEXT [--browser]');process.exitCode=values.help?0:2;}
- else {const receipt=await run({url:values.url,expect:values.expect,mode:values.browser?'browser':'http'});console.log(JSON.stringify(receipt,null,2));process.exitCode=receipt.verified?0:1;}
-}catch(e){console.error('Invalid mission or options');process.exitCode=2;}
+ const {values:v,positionals:p}=parseArgs({allowPositionals:true,options:{url:{type:'string'},expect:{type:'string'},browser:{type:'boolean'},help:{type:'boolean'},file:{type:'string'},origin:{type:'string',multiple:true},name:{type:'string'}}});
+ const input={url:v.url,expect:v.expect,mode:v.browser?'browser':'http'};
+ let result;
+ if(v.help||!p.length){console.log('uwee run --url URL --expect TEXT [--browser] | auto --url URL --expect TEXT --origin ORIGIN | compile --name NAME --file STEPS.json | replay --file SKILL.json --origin ORIGIN | inspect --file SKILL.json | profile --file RECEIPTS.json | readiness --file PAGE.html');}
+ else if(p[0]==='run'){result=await run(input);out(result);}
+ else if(p[0]==='auto'){result=await autoRun(input,{allowedOrigins:v.origin});out(result);}
+ else if(p[0]==='compile'){const r=await compile(v.name,await json(v.file));out(r.artifact);}
+ else if(p[0]==='replay'){result=await executeSkill(await json(v.file),{allowedOrigins:v.origin});out(result);}
+ else if(p[0]==='inspect')out(inspect(await json(v.file)));
+ else if(p[0]==='profile')out(profile(await json(v.file)));
+ else if(p[0]==='readiness')out(inspectMarkup(await readFile(v.file,'utf8')));
+ else throw Error('unknown command');
+ if(result?.verified===false)process.exitCode=1;
+}catch(e){console.error('Invalid input or execution failed');process.exitCode=2;}
