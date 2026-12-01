@@ -29,3 +29,5 @@ jobs:
       - run: node acceptance/browser.mjs
       - run: npm run acceptance:interactive
       - run: npm run acceptance:upstream
+      - run: npm run acceptance:capsule
+      - run: npm run acceptance:package
