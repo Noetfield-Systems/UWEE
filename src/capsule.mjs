@@ -51,9 +51,14 @@ export async function executeCapsule(c,{allowedOrigins,engine='auto',executableP
     if(route.jsonKey!==undefined){const parsed=JSON.parse(r.text);if(!parsed||!Object.hasOwn(parsed,route.jsonKey)||typeof parsed[route.jsonKey]!=='string')throw Error('missing string field');value=parsed[route.jsonKey];}else value=r.text;
    }else value=await nativeText(route,d.timeoutMs,{executablePath});
    const verified=typeof value==='string'&&value.trim()===d.expected;
-   attempts.push({engine:name,verified,elapsedMs:Math.round(performance.now()-start),modelCalls:0,costUsd:null});
+   attempts.push({engine:name,verified,...(!verified?{error:'verification_mismatch',observedSha256:hash(value.trim())}:{}),elapsedMs:Math.round(performance.now()-start),modelCalls:0,costUsd:null});
    if(verified)return {version:1,digest:d.digest,verified,route:name,outcomeSha256:hash(value.trim()),attempts,elapsedMs:Math.round(performance.now()-started),costUsd:null,modelCalls:0};
-  }catch{attempts.push({engine:name,verified:false,error:'execution_failed',elapsedMs:Math.round(performance.now()-start),modelCalls:0,costUsd:null});}
+  }catch(e){
+   const status=/^HTTP (\d{3})$/.exec(e.message??'')?.[1];
+   const denied=status==='401'||status==='403';
+   attempts.push({engine:name,verified:false,error:denied?'authorization_denied':status?'http_error':e.killed?'execution_timeout':e instanceof SyntaxError?'invalid_json':typeof e.code==='number'?'native_exit':'execution_failed',...(status?{httpStatus:Number(status)}:{}),...(typeof e.code==='number'?{exitCode:e.code}:{}),...(e.signal?{signal:e.signal}:{}),elapsedMs:Math.round(performance.now()-start),modelCalls:0,costUsd:null});
+   if(denied)break; // never use browser fallback to bypass explicit API authorization denial
+  }
  }
  return {version:1,digest:d.digest,verified:false,route:null,attempts,elapsedMs:Math.round(performance.now()-started),costUsd:null,modelCalls:0};
 }

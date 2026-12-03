@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {execFile,spawn} from 'node:child_process';
+import {promisify} from 'node:util';
+import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createInterface} from 'node:readline';
+import {randomUUID} from 'node:crypto';
+const exec=promisify(execFile);
+const dir=await mkdtemp(join(tmpdir(),'uwee-external-')),prefix=join(dir,'install');
+const receipt={version:1,platform:process.platform,arch:process.arch,node:process.version,commit:process.env.GITHUB_SHA??null,checks:{},verified:false};
+const output=process.env.UWEE_RECEIPT_DIR??'receipts';
+const session='uwee-qa-'+randomUUID(),liveSession='uwee-live-'+randomUUID();
+const nonce=randomUUID();let value='Ready',writes=0,child,cli,origin;
+const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AGENT_BROWSER_')));
+const s=createServer((q,r)=>{
+  if(q.url==='/state'&&q.method==='GET'){r.setHeader('content-type','application/json');return r.end(JSON.stringify({value,writes}));}
+  if(q.url==='/unavailable'){r.statusCode=404;return r.end('No API');}
+  if(q.url==='/denied'){r.statusCode=403;return r.end('Denied');}
+  if(q.url==='/save'&&q.method==='POST'){value=nonce;writes++;r.writeHead(303,{location:'/'});return r.end();}
+  if(q.url==='/reset'&&q.method==='POST'){value='Ready';writes++;r.writeHead(303,{location:'/'});return r.end();}
+  if(q.url==='/'&&q.method==='GET'){r.setHeader('content-type','text/html');return r.end('<!doctype html><title>UWEE QA</title><p id="status">'+value+'</p><form method="post" action="/save"><button id="save">Save QA value</button></form><form method="post" action="/reset"><button id="reset">Reset QA value</button></form>');}
+  r.statusCode=404;r.end();
+});
+const run=async(cmd,args,timeout=120000)=>(await exec(cmd,args,{env,timeout,maxBuffer:2*1024*1024})).stdout.trim();
+const native=(name,...args)=>run(cli,['native','--session',name,...args]);
+const call=(...args)=>run(cli,args);
+const readback=async()=>{const r=await fetch(origin+'/state');assert.equal(r.status,200);return r.json();};
+let seq=0;const pending=new Map();
+function startClient(){
+ child=spawn(cli,['mcp'],{env,stdio:['pipe','pipe','inherit']});
+ child.on('error',e=>{for(const p of pending.values())p.reject(e);pending.clear();});
+ child.on('exit',(code)=>{for(const p of pending.values())p.reject(Error('MCP exit '+code));pending.clear();});
+ createInterface({input:child.stdout,crlfDelay:Infinity}).on('line',line=>{
+  let m;try{m=JSON.parse(line);}catch{return;}
+  const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);
+ });
+}
+function request(method,params={}){
+ const id=++seq;return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{pending.delete(id);reject(Error('MCP timeout: '+method));},150000);
+  pending.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+ });
+}
+const tool=async(name,args={},allowError=false)=>{
+ const result=await request('tools/call',{name:'agent_browser_'+name,arguments:{session,...args}});
+ if(!allowError)assert.notEqual(result.isError,true,JSON.stringify(result));
+ return result;
+};
+try{
+ const [pack]=JSON.parse(await run('npm',['pack','--json','--pack-destination',dir]));
+ await run('npm',['install','--global','--prefix',prefix,'--include=optional',join(dir,pack.filename)],240000);
+ cli=join(prefix,'bin','uwee');
+ const upstream=await call('native','--version');assert.match(upstream,/0\.45\.0/);
+ receipt.checks.install={pack:pack.filename,upstream,globalPrefix:true};
+ await run(cli,['setup',...(process.platform==='linux'?['--with-deps']:[])],300000);
+ receipt.checks.doctor={output:await call('doctor')};
+ await new Promise(r=>s.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+s.address().port;
+ const input={name:'qa-route',expected:'Ready',routes:[{engine:'http',url:origin+'/state',jsonKey:'value'},{engine:'native',url:origin+'/plain'}]};
+ // The browser exact-value fallback uses a separate, read-only document.
+ const readServer=createServer((q,r)=>{if(q.url==='/page'){r.setHeader('content-type','text/html');r.end('<main>Ready</main>');}else if(q.url==='/api'){r.setHeader('content-type','application/json');r.end('{"value":"Ready"}');}else{r.statusCode=q.url==='/denied'?403:404;r.end('unavailable');}});
+ await new Promise(r=>readServer.listen(0,'127.0.0.1',r));
+ try{
+  const o='http://127.0.0.1:'+readServer.address().port;
+  const task=join(dir,'task.json'),sealed=join(dir,'sealed.json');
+  async function route(path){await writeFile(task,JSON.stringify({...input,routes:[{engine:'http',url:o+path,jsonKey:'value'},{engine:'native',url:o+'/page'}]}));await writeFile(sealed,await call('capsule-seal','--file',task));try{return JSON.parse(await call('capsule-run','--file',sealed,'--origin',o));}catch(e){if(e.code===1)return JSON.parse(e.stdout);throw e;}}
+  const api=await route('/api'),fallback=await route('/missing'),denied=await route('/denied');
+  assert.equal(api.route,'http');assert.equal(api.verified,true);
+  assert.equal(fallback.route,'native');assert.equal(fallback.verified,true);assert.equal(fallback.attempts[0].httpStatus,404);
+  assert.equal(denied.verified,false);assert.equal(denied.attempts.length,1);assert.equal(denied.attempts[0].error,'authorization_denied');
+  receipt.checks.routing={api,fallback,denied};
+ }finally{await new Promise(r=>readServer.close(r));}
+ startClient();
+ const init=await request('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'uwee-independent-acceptance-client',version:'1.0.0'}});
+ assert.equal(init.protocolVersion,'2025-11-25');child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
+ let names=[],cursor;do{const page=await request('tools/list',cursor?{cursor}:{});names.push(...page.tools.map(t=>t.name));cursor=page.nextCursor;}while(cursor);
+ for(const name of ['open','snapshot','click','get_text','close'])assert.ok(names.includes('agent_browser_'+name),name);
+ receipt.checks.mcp={server:init.serverInfo,protocol:init.protocolVersion,tools:names.length,client:'independent stdio test process'};
+ await tool('open',{url:origin});const snap=await tool('snapshot',{interactive:false});
+ assert.match(JSON.stringify(snap),/Save QA value/);
+ assert.deepEqual(await readback(),{value:'Ready',writes:0});
+ const failure=await tool('click',{selector:'#does-not-exist',timeoutMs:1500},true);
+ assert.equal(failure.isError,true,JSON.stringify(failure));
+ assert.deepEqual(await readback(),{value:'Ready',writes:0});
+ receipt.checks.failure={isError:true,result:failure};
+ await tool('click',{selector:'#save'});
+ assert.deepEqual(await readback(),{value:nonce,writes:1});
+ const observed=await native(session,'get','text','#status');assert.equal(observed,nonce);
+ await native(session,'reload');assert.equal(await native(session,'get','text','#status'),nonce);
+ receipt.checks.write={before:'Ready',after:nonce,independentHttpReadback:true,cliSessionContinuity:true,reloadVerified:true};
+ await tool('click',{selector:'#reset'});assert.deepEqual(await readback(),{value:'Ready',writes:2});
+ receipt.checks.recovery={rollbackVerified:true,finalValue:'Ready',writes:2};
+ await tool('close');
+ const live='https://buildworkflow.ca/';
+ await native(liveSession,'open',live);
+ const actual=await native(liveSession,'get','url'),title=await native(liveSession,'get','title'),body=await native(liveSession,'get','text','body');
+ assert.ok(['buildworkflow.ca','www.buildworkflow.ca'].includes(new URL(actual).hostname));
+ assert.match(title+' '+body,/buildworkflow|change order/i);
+ receipt.checks.live={url:actual,title,expectedContent:true,readOnly:true};
+ receipt.verified=true;
+}catch(e){receipt.error={message:String(e.message).slice(0,1000),code:e.code??null};throw e;}
+finally{
+ if(cli){await native(session,'close').catch(()=>{});await native(liveSession,'close').catch(()=>{});}
+ child?.stdin.end();child?.kill();for(const p of pending.values())clearTimeout(p.timer);
+ if(s.listening)await new Promise(r=>s.close(r));
+ await rm(dir,{recursive:true,force:true});
+ await mkdir(output,{recursive:true});await writeFile(join(output,'external-'+process.platform+'-'+process.arch+'.json'),JSON.stringify(receipt,null,2)+'\n');
+ console.log(JSON.stringify(receipt));
+}

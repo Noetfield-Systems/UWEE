@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — external execution candidate
+- Clean global tarball installation, installed stdio client, server-backed reversible QA and live read acceptance on Linux/macOS.
+- Distinguish routing failures and stop on explicit HTTP authorization denial.
+- Candidate claims require completed acceptance receipts.
+
 ## 0.4.0 — upstream-first product preview
 - Delegate setup, diagnostics and MCP to pinned native runtime.
 - Portable exact-value read-only capsule: HTTP and native routes, digest, receipts and fallback.

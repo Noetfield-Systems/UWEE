@@ -10,6 +10,8 @@ UWEE is an outcome-oriented, provider-independent web execution toolkit. Choose 
 
 ## Get started — v0.4 preview
 
+External client setup, supported scope and acceptance receipts: [external agent integration](docs/EXTERNAL.md).
+
 Install from source (Node 22+, supported native platform):
 
 ```sh
