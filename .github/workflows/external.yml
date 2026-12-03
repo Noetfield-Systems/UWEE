@@ -1,0 +1,74 @@
+name: Commission D external acceptance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  installed-client:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node acceptance/external.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: external-${{ matrix.os }}
+          path: |
+            receipts/*.json
+            receipts/*.tgz
+          if-no-files-found: error
+
+  clean-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce missing GLib and verify corrected setup
+        run: docker run --rm -e GITHUB_SHA -v "$PWD:/work" -w /work node:22-bookworm-slim bash acceptance/clean-linux.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-clean-install
+          path: receipts/linux-clean-install.*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [installed-client, clean-linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: external-ubuntu-24.04
+          path: release/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: external-macos-15
+          path: release/macos
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-clean-install
+          path: release/clean
+      - name: Verify receipts and publish tested package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; for (const path of ["release/linux/external-linux-x64.json","release/macos/external-darwin-arm64.json"]) {const r=JSON.parse(fs.readFileSync(path)); if(!r.verified||r.commit!==process.env.GITHUB_SHA||!r.checks.write.independentDiskReadback||!r.checks.recovery.browserSessionReopened||!r.checks.recovery.rollbackVerified)throw Error("Unverified receipt: "+path)}'
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync("release/clean/linux-clean-install.json"));if(!r.verified||r.commit!==process.env.GITHUB_SHA||!r.nativeLaunch)throw Error("Unverified clean Linux setup")'
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite assets."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "UWEE $version — local external agent execution" --notes "Tested local package for Linux x64 and macOS ARM64. Includes the two platform execution receipts. No hosted or multi-tenant support claim." release/linux/*.tgz release/linux/*.json release/macos/*.json release/clean/*

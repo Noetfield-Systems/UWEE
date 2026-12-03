@@ -9,7 +9,7 @@ import {inspectMarkup} from '../src/readiness.mjs';
 const json=async path=>JSON.parse(await readFile(path,'utf8'));
 const out=x=>console.log(JSON.stringify(x,null,2));
 if(['native','setup','doctor','mcp'].includes(process.argv[2])){
- try{const {native}=await import('../src/upstream.mjs');const cmd=process.argv[2];const args=process.argv.slice(3);process.exitCode=await native(cmd==='native'?args:cmd==='setup'?['install',...args]:[cmd,...args]);}catch(e){console.error(e.message);process.exitCode=2;}
+ try{const {native,setupArgs}=await import('../src/upstream.mjs');const cmd=process.argv[2];const args=process.argv.slice(3);process.exitCode=await native(cmd==='native'?args:cmd==='setup'?setupArgs(args):[cmd,...args]);}catch(e){console.error(e.message);process.exitCode=2;}
 }else if(process.argv[2]==='browser'){
  try{const {main}=await import('./uwee-browser.mjs');await main(process.argv.slice(3));}catch(e){console.error(e.message);process.exitCode=2;}
 }else{
