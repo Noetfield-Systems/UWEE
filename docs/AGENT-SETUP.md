@@ -1,0 +1,10 @@
+# Agent setup
+Node 22+. Install the UWEE package from a verified GitHub release tarball or from source. Run uwee setup and uwee doctor. The upstream installer downloads Chrome; no account required. Install dependencies with --include=optional.
+## MCP
+Use command `uwee`, args `["mcp","--tools","core"]`. Keep scope and permissions in trusted upstream config/env. For Claude Code: `claude mcp add --transport stdio uwee -- uwee mcp --tools core`. For Codex: `codex mcp add uwee -- uwee mcp --tools core`. Cursor MCP JSON: `{"mcpServers":{"uwee":{"command":"uwee","args":["mcp","--tools","core"]}}}`. These are configuration examples; actual client-specific acceptance is not implied. Upstream tool schema is used directly.
+## Existing Chrome
+Use a dedicated operator-authorized Chrome profile with remote debugging enabled; `uwee native --session personal --cdp 9222 snapshot`. Upstream may support `--auto-connect` on compatible Chrome versions. Never attach to someone else's browser, expose CDP publicly or store secrets in a flow. Close/detach according to upstream docs.
+## Alternative engines
+`uwee native --engine lightpanda --executable-path /absolute/path/lightpanda open https://example.com`; Obscura uses the corresponding upstream engine and binary. Support varies by engine. Lightpanda is separate AGPL software, not bundled. Kitesurf is an experimental separate Cloudflare binding/remote runtime, not a drop-in CDP claim. Browser Use and Stagehand remain optional integration candidates; do not install duplicate runtime unless necessary.
+## Flow
+Use `uwee native --session demo --capture flow open URL`, perform authorized actions, `uwee native --session demo flow save NAME`, then use upstream flow list/run. Review redaction and write policy in upstream docs. UWEE flow capsule binds an existing flow to an independently read exact-value HTTP oracle; explicit session/config/origin/execution required. No automatic retry of uncertain effect or --allow-write flags. Local trusted flows only; don't run downloaded untrusted flow files.

@@ -1,6 +1,6 @@
 {
   "name": "uwee-local",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Local-first agent browser and portable verified web outcomes",
@@ -21,7 +21,10 @@
     "acceptance:interactive": "node acceptance/interactive.mjs",
     "acceptance:upstream": "node acceptance/upstream.mjs",
     "acceptance:capsule": "node acceptance/capsule.mjs",
-    "acceptance:package": "node acceptance/package.mjs"
+    "acceptance:package": "node acceptance/package.mjs",
+    "acceptance:ecosystem": "node acceptance/ecosystem.mjs",
+    "acceptance:lightpanda": "node acceptance/lightpanda.mjs",
+    "acceptance:flow": "node acceptance/flow.mjs"
   },
   "optionalDependencies": {
     "agent-browser": "0.45.0"
@@ -38,6 +41,7 @@
   ],
   "exports": {
     ".": "./src/index.mjs",
-    "./capsule": "./src/capsule.mjs"
+    "./capsule": "./src/capsule.mjs",
+    "./flow": "./src/flow-capsule.mjs"
   }
 }
