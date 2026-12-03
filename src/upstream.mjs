@@ -18,3 +18,9 @@ export async function native(args){
   child.once('error',reject);child.once('exit',(code,signal)=>resolve(code??(signal==='SIGINT'?130:1)));
  });
 }
+
+// On Linux, the normal setup must provision Chrome's system libraries too.
+// The raw native install command remains available for operator-managed images.
+export function setupArgs(args=[],platform=process.platform){
+ return ['install',...(platform==='linux'&&!args.includes('--with-deps')&&!args.some(a=>a==='--help'||a==='-h')?['--with-deps']:[]),...args];
+}

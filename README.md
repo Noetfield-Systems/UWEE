@@ -23,7 +23,7 @@ uwee native --session demo snapshot
 uwee native --session demo close
 ```
 
-`setup` and `doctor` delegate to upstream; `uwee mcp` starts the upstream MCP server. No account needed for local browser. Agent configuration: use `uwee mcp` as the stdio command, or read [UWEE agent skill](skills/uwee/SKILL.md). Registry publishing and real external clients are not yet verified. GitHub global install example is a target path; CI checks a clean npm tarball install.
+`setup` defaults to upstream `install --with-deps` on Linux (root/sudo required) and normal install on macOS. `doctor` delegates to upstream; `uwee mcp` starts the upstream MCP server. No account needed for local browser. Agent configuration: use `uwee mcp` as the stdio command, or read [UWEE agent skill](skills/uwee/SKILL.md). Registry publishing and real external clients are not yet verified. GitHub global install example is a target path; CI checks a clean npm tarball install.
 
 ## Upstream-first browser runtime (preview)
 

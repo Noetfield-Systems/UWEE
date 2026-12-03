@@ -6,9 +6,9 @@ Local, single-operator execution. Requires Node 22+ and a supported native upstr
 
 ```sh
 npm install --global github:Noetfield-Systems/UWEE
-# Linux (system browser libraries may require sudo):
-uwee setup --with-deps
-# macOS: use uwee setup instead
+# Linux installs system browser libraries by default (root or sudo required).
+# macOS installs Chrome without Linux libraries.
+uwee setup
 uwee doctor
 uwee native --version
 ```
@@ -41,6 +41,8 @@ Use an operator-authored read-only capsule for documented authorized HTTP endpoi
 
 ## Acceptance
 
-Run `node acceptance/external.mjs` from the repository. The script installs the packed package, sets up Chrome, runs doctor, checks API routing/fallback/denial, connects a separate MCP client, changes and restores a server-backed isolated loopback QA record, verifies via independent HTTP and CLI reload, and reads SourceA (with BuildWorkflow and Earnloop as alternate live targets) without writing to either. The browser navigation failure, if any, remains in the receipt. The harness polls independent QA readback after each click without repeating the write. It emits platform-specific JSON receipts even on failure. The GitHub Actions workflow publishes them as artifacts, together with the tested package tarball on success. On a verified main push, the same workflow publishes the tagged GitHub release with the two receipts and tested package. A green run is required for a verified platform claim; no human-client connection or hosted write is inferred from the fixture.
+Run `node acceptance/external.mjs` from the repository. The script installs the packed package, sets up Chrome, runs doctor, checks API routing/fallback/denial, connects a separate MCP client, changes and restores a file-backed isolated loopback QA record, verifies via independent HTTP and CLI reload, and closes/reopens the browser session before rollback. The Founder accepted the previous live read on Dec 2, 2026; it is not represented as a newly verified result in this run. Set UWEE_CHECK_LIVE=1 for the optional strict live smoke test. The browser navigation failure, if any, remains in the receipt. The harness polls independent QA readback after each click without repeating the write. It emits platform-specific JSON receipts even on failure. The GitHub Actions workflow publishes them as artifacts, together with the tested package tarball on success. On a verified main push, the same workflow publishes the tagged GitHub release with the two receipts, clean Linux installation reproduction and tested package. A green run is required for a verified platform claim; no human-client connection or hosted write is inferred from the fixture.
 
 Live acceptance requires independently successful HTTP status and browser-visible product content; gateway/error pages never count as successful product reads.
+
+Clean Linux evidence: the CI job runs `acceptance/clean-linux.sh` in disposable `node:22-bookworm-slim`, first downloads Chrome without dependencies and requires the actual loader error `libglib-2.0.so.0`, then runs plain `uwee setup`, checks all Chrome shared libraries, doctor, and an actual native session. Supported verified target is Debian 12 x64; other platforms are not inferred from this test. The raw `uwee native install` remains an explicit download-only route for operator-managed images.

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
-import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,mkdir,readFile} from 'node:fs/promises';
+import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -13,15 +14,19 @@ const dir=await mkdtemp(join(tmpdir(),'uwee-external-')),prefix=join(dir,'instal
 const receipt={version:1,platform:process.platform,arch:process.arch,node:process.version,commit:process.env.GITHUB_SHA??null,checks:{},verified:false};
 const output=process.env.UWEE_RECEIPT_DIR??'receipts';
 const session='uwee-qa-'+randomUUID(),liveSession='uwee-live-'+randomUUID();
-const nonce=randomUUID();let value='Ready',writes=0,child,cli,origin;
+const nonce=randomUUID();let child,cli,origin;
+const record=join(dir,'qa-workspace.json');
+const getState=()=>JSON.parse(readFileSync(record,'utf8'));
+function setState(value,writes){writeFileSync(record+'.tmp',JSON.stringify({value,writes}),{mode:0o600});renameSync(record+'.tmp',record);}
+setState('Ready',0);
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AGENT_BROWSER_')));
 const s=createServer((q,r)=>{
-  if(q.url==='/state'&&q.method==='GET'){r.setHeader('content-type','application/json');return r.end(JSON.stringify({value,writes}));}
+  if(q.url==='/state'&&q.method==='GET'){r.setHeader('content-type','application/json');return r.end(JSON.stringify(getState()));}
   if(q.url==='/unavailable'){r.statusCode=404;return r.end('No API');}
   if(q.url==='/denied'){r.statusCode=403;return r.end('Denied');}
-  if(q.url==='/save'&&q.method==='POST'){value=nonce;writes++;r.writeHead(303,{location:'/'});return r.end();}
-  if(q.url==='/reset'&&q.method==='POST'){value='Ready';writes++;r.writeHead(303,{location:'/'});return r.end();}
-  if(q.url==='/'&&q.method==='GET'){r.setHeader('content-type','text/html');return r.end('<!doctype html><title>UWEE QA</title><p id="status">'+value+'</p><form method="post" action="/save"><button id="save">Save QA value</button></form><form method="post" action="/reset"><button id="reset">Reset QA value</button></form>');}
+  if(q.url==='/save'&&q.method==='POST'){setState(nonce,getState().writes+1);r.writeHead(303,{location:'/'});return r.end();}
+  if(q.url==='/reset'&&q.method==='POST'){setState('Ready',getState().writes+1);r.writeHead(303,{location:'/'});return r.end();}
+  if(q.url==='/'&&q.method==='GET'){r.setHeader('content-type','text/html');return r.end('<!doctype html><title>UWEE QA</title><p id="status">'+getState().value+'</p><form method="post" action="/save"><button id="save">Save QA value</button></form><form method="post" action="/reset"><button id="reset">Reset QA value</button></form>');}
   r.statusCode=404;r.end();
 });
 const run=async(cmd,args,timeout=120000)=>(await exec(cmd,args,{env,timeout,maxBuffer:2*1024*1024})).stdout.trim();
@@ -57,7 +62,7 @@ try{
  cli=join(prefix,'bin','uwee');
  const upstream=await call('native','--version');assert.match(upstream,/0\.45\.0/);
  receipt.checks.install={pack:pack.filename,upstream,globalPrefix:true};
- await run(cli,['setup',...(process.platform==='linux'?['--with-deps']:[])],300000);
+ await run(cli,['setup'],300000);
  receipt.checks.doctor={output:await call('doctor')};
  await new Promise(r=>s.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+s.address().port;
  const input={name:'qa-route',expected:'Ready',routes:[{engine:'http',url:origin+'/state',jsonKey:'value'},{engine:'native',url:origin+'/plain'}]};
@@ -92,10 +97,20 @@ try{
  await native(session,'wait','--text',nonce);
  const observed=await native(session,'get','text','#status');assert.equal(observed,nonce);
  await native(session,'reload');assert.equal(await native(session,'get','text','#status'),nonce);
- receipt.checks.write={before:'Ready',after:nonce,independentHttpReadback:true,cliSessionContinuity:true,reloadVerified:true};
+ assert.deepEqual(JSON.parse(await readFile(record,'utf8')),{value:nonce,writes:1});
+ receipt.checks.write={before:'Ready',after:nonce,independentHttpReadback:true,independentDiskReadback:true,cliSessionContinuity:true,reloadVerified:true,workspace:'isolated file-backed loopback QA'};
+ await tool('close'); // Explicitly end the browser session, then recover from persisted state.
+ await tool('open',{url:origin});
+ await native(session,'wait','--text',nonce);
+ assert.equal(await native(session,'get','text','#status'),nonce);
+ assert.deepEqual(await readback(),{value:nonce,writes:1});
  await tool('click',{selector:'#reset'});await waitState({value:'Ready',writes:2});
- receipt.checks.recovery={rollbackVerified:true,finalValue:'Ready',writes:2};
+ assert.deepEqual(JSON.parse(await readFile(record,'utf8')),{value:'Ready',writes:2});
+ receipt.checks.recovery={browserSessionReopened:true,rollbackVerified:true,independentDiskReadback:true,finalValue:'Ready',writes:2};
  await tool('close');
+ // Live read was separately accepted by the Founder; optional smoke test retains strict validation.
+ receipt.checks.live={verified:false,status:'separately_accepted_by_founder',executedInThisRun:false};
+ if(process.env.UWEE_CHECK_LIVE==='1'){
  // Read-only navigation may time out after dispatch. Check browser state before any retry.
  const targets=[
   {url:'https://sourcea.app/',hosts:['sourcea.app','www.sourcea.app'],expect:/the next generation of apps starts here[\s\S]*sourcea forge/i},
@@ -127,6 +142,7 @@ try{
   if(attempt.verified){receipt.checks.live={...attempt,attempts:liveAttempts};break;}
  }
  assert.equal(receipt.checks.live.verified,true,JSON.stringify(liveAttempts));
+ }
  receipt.verified=true;
 }catch(e){receipt.error={message:String(e.message).slice(0,1000),code:e.code??null};throw e;}
 finally{
