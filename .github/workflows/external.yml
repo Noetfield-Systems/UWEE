@@ -24,3 +24,32 @@ jobs:
             receipts/*.json
             receipts/*.tgz
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: installed-client
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: external-ubuntu-24.04
+          path: release/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: external-macos-15
+          path: release/macos
+      - name: Verify receipts and publish tested package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; for (const path of ["release/linux/external-linux-x64.json","release/macos/external-darwin-arm64.json"]) {const r=JSON.parse(fs.readFileSync(path)); if(!r.verified||r.commit!==process.env.GITHUB_SHA||!r.checks.live.verified||r.checks.live.httpStatus!==200)throw Error("Unverified receipt: "+path)}'
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite assets."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "UWEE $version — local external agent execution" --notes "Tested local package for Linux x64 and macOS ARM64. Includes the two platform execution receipts. No hosted or multi-tenant support claim." release/linux/*.tgz release/linux/*.json release/macos/*.json

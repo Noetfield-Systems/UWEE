@@ -98,6 +98,7 @@ try{
  await tool('close');
  // Read-only navigation may time out after dispatch. Check browser state before any retry.
  const targets=[
+  {url:'https://sourcea.app/',hosts:['sourcea.app','www.sourcea.app'],expect:/the next generation of apps starts here[\s\S]*sourcea forge/i},
   {url:'https://buildworkflow.ca/',hosts:['buildworkflow.ca','www.buildworkflow.ca'],expect:/buildworkflow|change order/i},
   {url:'https://earnloop-web-production.up.railway.app/',hosts:['earnloop-web-production.up.railway.app'],expect:/earnloop/i}
  ];
