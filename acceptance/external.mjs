@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {randomUUID} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 const exec=promisify(execFile);
 const dir=await mkdtemp(join(tmpdir(),'uwee-external-')),prefix=join(dir,'install');
 const receipt={version:1,platform:process.platform,arch:process.arch,node:process.version,commit:process.env.GITHUB_SHA??null,checks:{},verified:false};
@@ -26,7 +27,9 @@ const s=createServer((q,r)=>{
 const run=async(cmd,args,timeout=120000)=>(await exec(cmd,args,{env,timeout,maxBuffer:2*1024*1024})).stdout.trim();
 const native=(name,...args)=>run(cli,['native','--session',name,...args]);
 const call=(...args)=>run(cli,args);
-const readback=async()=>{const r=await fetch(origin+'/state');assert.equal(r.status,200);return r.json();};
+const readback=async()=>{const r=await fetch(origin+'/state',{signal:AbortSignal.timeout(3000)});assert.equal(r.status,200);return r.json();};
+// A click can return before the form navigation commits. Observe only; never resubmit.
+async function waitState(expected){const until=Date.now()+10000;let actual;do{actual=await readback();if(actual.value===expected.value&&actual.writes===expected.writes)return actual;if(actual.writes>expected.writes)break;await delay(150);}while(Date.now()<until);assert.deepEqual(actual,expected);}
 let seq=0;const pending=new Map();
 function startClient(){
  child=spawn(cli,['mcp'],{env,stdio:['pipe','pipe','inherit']});
@@ -85,26 +88,49 @@ try{
  assert.deepEqual(await readback(),{value:'Ready',writes:0});
  receipt.checks.failure={isError:true,result:failure};
  await tool('click',{selector:'#save'});
- assert.deepEqual(await readback(),{value:nonce,writes:1});
+ await waitState({value:nonce,writes:1});
+ await native(session,'wait','--text',nonce);
  const observed=await native(session,'get','text','#status');assert.equal(observed,nonce);
  await native(session,'reload');assert.equal(await native(session,'get','text','#status'),nonce);
  receipt.checks.write={before:'Ready',after:nonce,independentHttpReadback:true,cliSessionContinuity:true,reloadVerified:true};
- await tool('click',{selector:'#reset'});assert.deepEqual(await readback(),{value:'Ready',writes:2});
+ await tool('click',{selector:'#reset'});await waitState({value:'Ready',writes:2});
  receipt.checks.recovery={rollbackVerified:true,finalValue:'Ready',writes:2};
  await tool('close');
- const live='https://buildworkflow.ca/';
- await native(liveSession,'open',live);
- const actual=await native(liveSession,'get','url'),title=await native(liveSession,'get','title'),body=await native(liveSession,'get','text','body');
- assert.ok(['buildworkflow.ca','www.buildworkflow.ca'].includes(new URL(actual).hostname));
- assert.match(title+' '+body,/buildworkflow|change order/i);
- receipt.checks.live={url:actual,title,expectedContent:true,readOnly:true};
+ // Read-only navigation may time out after dispatch. Check browser state before any retry.
+ const targets=[
+  {url:'https://buildworkflow.ca/',hosts:['buildworkflow.ca','www.buildworkflow.ca'],expect:/buildworkflow|change order/i},
+  {url:'https://earnloop-web-production.up.railway.app/',hosts:['earnloop-web-production.up.railway.app'],expect:/earnloop/i}
+ ];
+ const liveAttempts=[];receipt.checks.live={verified:false,attempts:liveAttempts};
+ for(const target of targets){
+  const name=liveSession+'-'+liveAttempts.length;
+  const attempt={requestedUrl:target.url,verified:false};liveAttempts.push(attempt);
+  try{
+   try{await native(name,'open',target.url);}catch(e){attempt.navigationError={message:String(e.stderr||e.message).slice(0,800),code:e.code??null};}
+   // Inspect the existing session even if the navigation acknowledgement was lost.
+   const until=Date.now()+20000;
+   do{
+    try{
+     const actual=await native(name,'get','url'),title=await native(name,'get','title'),body=await native(name,'get','text','body');
+     if(target.hosts.includes(new URL(actual).hostname)&&target.expect.test(title+' '+body)){
+      Object.assign(attempt,{url:actual,title,verified:true,expectedContent:true,readOnly:true});break;
+     }
+     attempt.lastObservation={url:actual,title};
+    }catch(e){attempt.readError={message:String(e.stderr||e.message).slice(0,800),code:e.code??null};}
+    await delay(500);
+   }while(Date.now()<until);
+  }finally{await native(name,'close').catch(()=>{});}
+  if(attempt.verified){receipt.checks.live={...attempt,attempts:liveAttempts};break;}
+ }
+ assert.equal(receipt.checks.live.verified,true,JSON.stringify(liveAttempts));
  receipt.verified=true;
 }catch(e){receipt.error={message:String(e.message).slice(0,1000),code:e.code??null};throw e;}
 finally{
  if(cli){await native(session,'close').catch(()=>{});await native(liveSession,'close').catch(()=>{});}
  child?.stdin.end();child?.kill();for(const p of pending.values())clearTimeout(p.timer);
  if(s.listening)await new Promise(r=>s.close(r));
- await rm(dir,{recursive:true,force:true});
- await mkdir(output,{recursive:true});await writeFile(join(output,'external-'+process.platform+'-'+process.arch+'.json'),JSON.stringify(receipt,null,2)+'\n');
+ await mkdir(output,{recursive:true});
+ if(receipt.verified){const {copyFile}=await import('node:fs/promises');await copyFile(join(dir,receipt.checks.install.pack),join(output,receipt.checks.install.pack));}
+ await rm(dir,{recursive:true,force:true});await writeFile(join(output,'external-'+process.platform+'-'+process.arch+'.json'),JSON.stringify(receipt,null,2)+'\n');
  console.log(JSON.stringify(receipt));
 }

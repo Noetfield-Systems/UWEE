@@ -20,5 +20,7 @@ jobs:
         if: always()
         with:
           name: external-${{ matrix.os }}
-          path: receipts/*.json
+          path: |
+            receipts/*.json
+            receipts/*.tgz
           if-no-files-found: error
