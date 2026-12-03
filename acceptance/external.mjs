@@ -112,10 +112,13 @@ try{
    do{
     try{
      const actual=await native(name,'get','url'),title=await native(name,'get','title'),body=await native(name,'get','text','body');
-     if(target.hosts.includes(new URL(actual).hostname)&&target.expect.test(title+' '+body)){
+     if(target.hosts.includes(new URL(actual).hostname)&&target.expect.test(body)&&!/\b(?:[45]\d\d\s*[:\-]?\s*(?:bad gateway|service unavailable|gateway timeout|not found|forbidden|internal server error)|cloudflare ray id|application failed to respond|error establishing a database connection)\b/i.test(title+' '+body)){
+      const response=await fetch(actual,{redirect:'manual',signal:AbortSignal.timeout(10000)});attempt.httpStatus=response.status;await response.body?.cancel();
+      if(!response.ok){attempt.lastObservation={url:actual,title,httpStatus:response.status};break;}
       Object.assign(attempt,{url:actual,title,verified:true,expectedContent:true,readOnly:true});break;
      }
      attempt.lastObservation={url:actual,title};
+     if(/\b(?:502|503|504):?\s*(?:bad gateway|service unavailable|gateway timeout)/i.test(title))break;
     }catch(e){attempt.readError={message:String(e.stderr||e.message).slice(0,800),code:e.code??null};}
     await delay(500);
    }while(Date.now()<until);
