@@ -2,6 +2,9 @@ import {currentPage,samePage,captureSelectedText,approvedTabs} from './local-rea
 const byId=id=>document.getElementById(id);
 const status=byId('status'),out=byId('result'),capture=byId('capture'),copy=byId('copy'),clear=byId('clear');
 let page=null;
+const send=byId('send'), pairing=byId('pairing');
+let approvedSelection=null;
+
 async function updateApproved(grant){
  let tabs=approvedTabs((await chrome.storage.session.get('approvedTabs')).approvedTabs);
  if(grant)tabs=[grant,...tabs.filter(t=>t.tabId!==grant.tabId)].slice(0,32);
@@ -11,11 +14,11 @@ async function updateApproved(grant){
 }
 
 const currentTab=async()=> (await chrome.tabs.query({active:true,currentWindow:true}))[0];
-const fail=message=>{out.value='';copy.disabled=true;status.textContent=message;};
+const fail=message=>{out.value='';copy.disabled=true;send.disabled=true;approvedSelection=null;status.textContent=message;};
 try{
  await updateApproved();
  page=currentPage(await currentTab());
- if(page){byId('origin').textContent=page.origin;capture.disabled=false;status.textContent='Select visible text in this tab, then explicitly capture it.';}
+ if(page){byId('origin').textContent=page.origin+' · Tab '+page.tabId;capture.disabled=false;status.textContent='Select visible text in this tab, then explicitly capture it.';}
  else fail('Protected or unsupported page. Sign in normally in Chrome. No data was accessed.');
 }catch{fail('Chrome tab access unavailable.');}
 capture.addEventListener('click',async()=>{
@@ -27,7 +30,7 @@ capture.addEventListener('click',async()=>{
   const item=results[0]?.result;
   if(!item?.text)throw Error(item?.error||'No selection captured.');
   await updateApproved({...page,expiresAt:Date.now()+300000});
-  out.value=item.text;copy.disabled=false;status.textContent='Captured locally. Review it before using Copy; nothing is sent automatically.';
+  approvedSelection={...page,text:item.text};out.value=item.text;copy.disabled=false;send.disabled=false;status.textContent='Captured locally. Review it before using Copy; nothing is sent automatically.';
  }catch(e){fail(e.message||'Unable to read selected text.');}
  finally{capture.disabled=false;}
 });
@@ -35,3 +38,15 @@ copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(
 clear.addEventListener('click',()=>fail('Cleared locally.'));
 
 byId('revoke').addEventListener('click',async()=>{await chrome.storage.session.remove('approvedTabs');await updateApproved();fail('All local approvals cleared. Chrome permissions are limited to your current browser action.');});
+
+send.addEventListener('click',async()=>{
+ if(!approvedSelection||!samePage(approvedSelection,await currentTab())){fail('Tab or origin changed. Capture again.');return}
+ const invitation=pairing.value.trim();pairing.value='';
+ if(!/^uwee1\.[1-9][0-9]{0,4}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(invitation)){status.textContent='Use a valid one-time invitation from the local owner-controlled UWEE host.';return;}
+ send.disabled=true;
+ try{
+  const response=await chrome.runtime.sendNativeMessage('com.noetfield.uwee_handoff',{invitation,origin:approvedSelection.origin,tabId:approvedSelection.tabId,text:approvedSelection.text});
+  if(response?.accepted!==true)throw Error('HANDOFF_DENIED');
+  fail('Delivered to paired local UWEE host. The approved selection may be read only once.');
+ }catch{status.textContent='Local handoff unavailable or denied. No automatic upload. Capture again for a fresh pairing.';approvedSelection=null;}
+});

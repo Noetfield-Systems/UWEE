@@ -57,5 +57,5 @@ test('extension allowlist limits selected tab and approved histories',()=>{
  assert.equal(samePage({tabId:2,origin:'https://example.com'},{id:2,url:'https://evil.test'}),false);
  assert.equal(approvedTabs([{tabId:2,origin:'https://example.com',expiresAt:99},{tabId:3,origin:'https://example.com',expiresAt:200}],now).length,1);
  const m=JSON.parse(readFileSync(new URL('../chrome-handoff/manifest.json',import.meta.url)));
- assert.deepEqual(m.permissions,['activeTab','scripting','storage']);assert.equal(m.host_permissions,undefined);assert.equal(m.externally_connectable,undefined);
+ assert.deepEqual(m.permissions,['activeTab','scripting','storage','nativeMessaging']);assert.equal(m.host_permissions,undefined);assert.equal(m.externally_connectable,undefined);
 });
