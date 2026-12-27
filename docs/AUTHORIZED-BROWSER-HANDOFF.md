@@ -1,0 +1,27 @@
+# Authorized browser access — source review
+
+One browser engine, two authorization paths. **Prefer the existing MCP Foundry OAuth connector** for supported APIs. Foundry already has Google identity sign-in, outbound provider adapters, encrypted scoped upstream grants, and inbound OAuth. No new broker, no copied cookies and no new paid service. FounderOS remains the private owner authority; UWEE never owns master credentials.
+
+## What this change implements
+
+- `uwee-local/access-route`: deterministic, fail-closed routing from authenticated owner/tenant/workspace/subject, exact HTTPS origin, capability, scopes and fresh revocable OAuth or user-approved local browser grant metadata. A configured-but-denied connector never falls back to browser automatically. Inputs must be constructed by an authenticated trusted authority, not accepted from an AI tool request. Opaque grant IDs are not bearer credentials. Connector invocation still uses Foundry's existing API and authorization checks.
+- `uwee-local/agent-session`: scoped metadata for a dedicated browser session. An authenticated runtime must observe an actual login/MFA result; the UI must never claim success from an agent's assertion. Owner revocation, consent expiry, exact origin, tenant and subject isolation are enforced as source contracts. Each approved origin has independent login state, so a connected GitHub receipt cannot mark Supabase connected without its own readback. This contract intentionally exposes read only.
+- Source-review **Chrome MV3 extension** under `chrome-handoff/` for Chrome on Mac and Windows. Use normal Chrome (thus existing logged-in tab), select non-sensitive visible text, open the extension and approve *Capture selected text*. It reads only that selection in the current main frame, displays it locally, and copies only after explicit click. Recently approved tabs lists only sanitized origin and short-lived approval history; it is not remote browser monitoring or a live list of background tabs. The extension request uses `activeTab`, `scripting` and session storage only. No cookies permission, broad host access, persistent background capture, credential extraction, remote posting or native host. User opens the extension afresh for a different tab. Only selected text is reviewed and intentionally copied. It is not a live account-connected MCP transport yet.
+
+## Provider commissioning (not configured here)
+
+For Google first-login on product surfaces, use the **existing Foundry Google social auth** or the product's existing OAuth client. Google Cloud Console: existing project, OAuth consent screen (correct audience/test users and scopes), correct native/desktop or web client, exact HTTPS callback for web / approved loopback/platform callback for native, official browser authorization-code exchange, S256 PKCE, one-use state bound to original user and session; validate OIDC ID-token signature/issuer/audience/expiry/nonce if relying on ID tokens. Use issuer subject, not email alone. Provider keys and refresh grants remain server-side encrypted and never in a webview, agent context, or browser extension. Registration, provider verification and scope approval may be necessary; do not create additional paid resources. GitHub and Supabase need their own approved OAuth or SSO, not Google tokens reused against them.
+
+Dedicated **agent** browser profile: provision a tenant/workspace/subject-specific vault with official user-entry handoff (headed dedicated browser, not credential injection or embedded Google OAuth), exact allowlisted connected origins, MFA/device/manual authorization, explicit item-level permissions before actions, session expiry/revocation, browser readback and an encrypted profile at rest. No profile export, token/cookie serialization to the model, shared Chrome profile or automatic consequential action. A legitimate first login can persist in that isolated profile; session reauthentication must hand back to the user. Google-to-GitHub-to-Supabase SSO depends on those providers offering the flow; no agent bypass. Runtime provisioning, native transport and per-origin real authenticated login acceptance are **not part of this source PR**.
+
+To wire AETHER/VeridCode or other independent products: consume routing metadata under existing trusted owner authority, dispatch to Foundry for connector execution, and pass only opaque revocable handles to a separately reviewed native browser host. A signed native bridge needs one-use approval binding (owner/workspace, exact origin/tab, operation, expiry, audience), current-tab permission/readback, bounded command allowlist, authenticated transport, and revocation enforcement. No public browser-control port or generic DOM script tool. Until commissioned, show “Connect via OAuth”, “Open secure sign-in”, or “Use selected Chrome tab locally”; never show “Connected” without verified runtime evidence.
+
+## Primary references
+- https://developers.google.com/identity/protocols/oauth2/native-app
+- https://developers.google.com/identity/protocols/oauth2/web-server
+- https://developers.google.com/identity/openid-connect/openid-connect
+- https://developer.chrome.com/docs/extensions/develop/concepts/activeTab
+- https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+- https://modelcontextprotocol.io/specification/latest/basic/authorization
+
+Source-only review: `node --test test/access-route.test.mjs`. Extension browser smoke and actual provider sign-in are separate commissioning gates. No account accessed by this change.
