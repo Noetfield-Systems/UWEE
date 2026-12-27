@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {routeBrowserAccess as route} from '../src/access-route.mjs';
 import {createSession,transitionSession,sessionAccess} from '../src/agent-session.mjs';
-import {currentPage,samePage,approvedTabs} from '../chrome-handoff/local-read.mjs';
+import {currentPage,samePage,approvedTabs,verifyOpenApprovedTabs,captureVisibleText} from '../chrome-handoff/local-read.mjs';
 import {readFileSync} from 'node:fs';
 const identity={ownerId:'owner',tenantId:'tenant',workspaceId:'work',subjectId:'subject'};
 const origin='https://api.github.com',now=100;
@@ -50,12 +50,24 @@ test('dedicated session handoff, MFA, connected, revocation and expiry',()=>{
  assert.equal(sessionAccess(s,{identity,origin:origins[0]},{now}).kind,'blocked');
  assert.throws(()=>transition('connected',origins[0]));
 });
-test('extension allowlist limits selected tab and approved histories',()=>{
+test('extension allowlist limits selected tab and approved histories',async()=>{
  assert.deepEqual(currentPage({id:2,url:'https://example.com/private?q=abc'}),{tabId:2,origin:'https://example.com'});
  for(const url of ['http://example.com','https://accounts.google.com','https://github.com/login','https://x:y@example.com','chrome://settings'])assert.equal(currentPage({id:2,url}),null);
  assert.equal(samePage({tabId:2,origin:'https://example.com'},{id:3,url:'https://example.com'}),false);
  assert.equal(samePage({tabId:2,origin:'https://example.com'},{id:2,url:'https://evil.test'}),false);
  assert.equal(approvedTabs([{tabId:2,origin:'https://example.com',expiresAt:99},{tabId:3,origin:'https://example.com',expiresAt:200}],now).length,1);
+ assert.deepEqual(await verifyOpenApprovedTabs([{tabId:2,origin:'https://example.com',expiresAt:200},{tabId:3,origin:'https://example.com',expiresAt:200},{tabId:4,origin:'https://example.com',expiresAt:200}],async id=>{if(id===4)throw Error('closed');return {id,url:id===2?'https://example.com':'https://changed.test'}},now),[{tabId:2,origin:'https://example.com',expiresAt:200}]);
  const m=JSON.parse(readFileSync(new URL('../chrome-handoff/manifest.json',import.meta.url)));
  assert.deepEqual(m.permissions,['activeTab','scripting','storage','nativeMessaging']);assert.equal(m.host_permissions,undefined);assert.equal(m.externally_connectable,undefined);
+});
+
+test('bounded visible extraction skips hidden, editable and credential-like text in mock DOM',()=>{
+ const mock=(nodeValue,{excluded=false,visible=true}={})=>({nodeValue,parentElement:{closest:()=>excluded,getClientRects:()=>visible?[{}]:[],visible}});
+ const nodes=[mock('Approved visible project description.'),mock('Invisible content',{visible:false}),mock('Form value',{excluded:true}),mock('API key: sensitive value'),mock('a'.repeat(60)),mock('Another useful line.')];
+ let index=0;const old={document:globalThis.document,NodeFilter:globalThis.NodeFilter,getComputedStyle:globalThis.getComputedStyle};
+ try{
+  globalThis.document={body:{},createTreeWalker:()=>({nextNode:()=>nodes[index++]??null})};
+  globalThis.NodeFilter={SHOW_TEXT:4};globalThis.getComputedStyle=e=>({visibility:e.visible?'visible':'hidden',display:'block'});
+  assert.equal(captureVisibleText().text,'Approved visible project description.\nAnother useful line.');
+ }finally{for(const [name,value] of Object.entries(old)){if(value===undefined)delete globalThis[name];else globalThis[name]=value}}
 });

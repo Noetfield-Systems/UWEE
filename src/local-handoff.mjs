@@ -4,6 +4,7 @@ import {exactHttpsOrigin} from './access-route.mjs';
 const b64=x=>Buffer.from(x).toString('base64url'),id=()=>b64(randomBytes(24));
 const MAX=24000,TTL=300000;
 const validID=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$/.test(x);
+const receiptID=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{32}$/.test(x);
 const keyFields=['ownerId','tenantId','workspaceId','subjectId'];
 const validIdentity=x=>x&&keyFields.every(k=>validID(x[k]));
 const same=(a,b)=>validIdentity(a)&&validIdentity(b)&&keyFields.every(k=>a[k]===b[k]);
@@ -32,13 +33,13 @@ export function parseInvitation(value){
 }
 const envelope=(message,key)=>seal(message,key,'request');
 const safeOrigin=v=>exactHttpsOrigin(v)&&!['https://accounts.google.com','https://login.microsoftonline.com','https://id.apple.com'].includes(v);
-export async function createLocalHandoffBridge({identity,origin,tabId,now=Date.now}){
- if(!validIdentity(identity)||!safeOrigin(origin)||!Number.isInteger(tabId)||tabId<1||typeof now!=='function')throw Error('INVALID_OWNER_GRANT');
+export async function createLocalHandoffBridge({identity,origin,tabId,kind='text',now=Date.now}){
+ if(!validIdentity(identity)||!safeOrigin(origin)||!Number.isInteger(tabId)||tabId<1||!['text','metadata'].includes(kind)||typeof now!=='function')throw Error('INVALID_OWNER_GRANT');
  const owner=Object.fromEntries(keyFields.map(k=>[k,identity[k]]));
  const pairId=id(),key=randomBytes(32),expiresAt=now()+TTL;
  let used=false,revoked=false,receipt=null,closed=false;
  const audit=[];
- const record=(event,receiptId=null)=>{audit.push(Object.freeze({event,origin,tabId,receiptId,at:now()}));};
+ const record=(event,receiptId=null)=>{audit.push(Object.freeze({event,origin,tabId,kind,receiptId,at:now()}));};
  const available=()=>!closed&&!revoked&&now()<expiresAt;
  const guard=who=>{if(!same(owner,who))throw Error('OWNER_SCOPE_DENIED')};
  record('pairing_created');
@@ -51,21 +52,21 @@ export async function createLocalHandoffBridge({identity,origin,tabId,now=Date.n
    const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
    if(!fixedKeys(body,['pairId','box'])||body.pairId!==pairId)throw Error('DENIED');
    const payload=open(body.box,key,'request');
-   if(!fixedKeys(payload,['action','origin','tabId','text','nonce'])||payload.action!=='approved_selection'||payload.origin!==origin||payload.tabId!==tabId||!validText(payload.text)||typeof payload.nonce!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(payload.nonce)||!available()||used)throw Error('DENIED');
+   if(!fixedKeys(payload,['action','origin','tabId','kind','nonce',...(kind==='text'?['text']:[])])||payload.action!=='approved_handoff'||payload.origin!==origin||payload.tabId!==tabId||payload.kind!==kind||(kind==='text'&&!validText(payload.text))||typeof payload.nonce!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(payload.nonce)||!available()||used)throw Error('DENIED');
    // In-memory check and consume are atomic within this process. No retry can
    // duplicate a receipt; no agent can create a new pairing via MCP.
    used=true;
-   receipt={id:id(),origin,tabId,text:payload.text,expiresAt,consumed:false};
+   receipt={id:id(),origin,tabId,kind,...(kind==='text'?{text:payload.text}:{}),expiresAt,consumed:false};
    record('selection_received',receipt.id);
-   finish(200,{box:seal({nonce:payload.nonce,receiptId:receipt.id,origin,tabId,accepted:true},key,'response')});
+   finish(200,{box:seal({nonce:payload.nonce,receiptId:receipt.id,origin,tabId,kind,accepted:true},key,'response')});
   }catch{if(!res.headersSent)finish(403,{error:'DENIED'});}
  });
  server.requestTimeout=10000;server.headersTimeout=5000;
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
  const timer=setTimeout(()=>{revoked=true;receipt=null;key.fill(0);record('expired');server.close();},TTL);timer.unref();
  const clear=()=>{receipt=null;key.fill(0);clearTimeout(timer);server.close();};
- const list=who=>{guard(who);if(!available()||!receipt||receipt.consumed)return [];const {id,origin,tabId,expiresAt}=receipt;return [{receiptId:id,origin,tabId,expiresAt}]};
- const consume=(who,receiptId)=>{guard(who);if(!available()||!receipt||receipt.consumed||receipt.id!==receiptId)throw Error('RECEIPT_DENIED');const {id,origin,tabId,text}=receipt;receipt.consumed=true;receipt.text='';record('selection_consumed',id);return {receiptId:id,origin,tabId,text}};
+ const list=who=>{guard(who);if(!available()||!receipt||receipt.consumed)return [];const {id,origin,tabId,kind,expiresAt}=receipt;return [{receiptId:id,origin,tabId,kind,expiresAt}]};
+ const consume=(who,receiptId)=>{guard(who);if(!available()||!receipt||receipt.consumed||receipt.id!==receiptId||receipt.kind!=='text')throw Error('RECEIPT_DENIED');const {id,origin,tabId,text}=receipt;receipt.consumed=true;receipt.text='';record('selection_consumed',id);return {receiptId:id,origin,tabId,text}};
  return Object.freeze({
   // Only owner-controlled local UI receives this, never a callable MCP tool.
   invitation:()=>{if(!available()||used)throw Error('PAIRING_UNAVAILABLE');return 'uwee1.'+server.address().port+'.'+pairId+'.'+b64(key)},
@@ -76,13 +77,14 @@ export async function createLocalHandoffBridge({identity,origin,tabId,now=Date.n
  });
 }
 export async function sendNativeHandoff(message,{fetchImpl=fetch}={}){
- if(!fixedKeys(message,['invitation','origin','tabId','text'])||!safeOrigin(message.origin)||!Number.isInteger(message.tabId)||message.tabId<1||!validText(message.text))throw Error('HANDOFF_DENIED');
+ const kind=message?.kind;
+ if(!['text','metadata'].includes(kind)||!fixedKeys(message,['invitation','origin','tabId','kind',...(kind==='text'?['text']:[])])||!safeOrigin(message.origin)||!Number.isInteger(message.tabId)||message.tabId<1||(kind==='text'&&!validText(message.text)))throw Error('HANDOFF_DENIED');
  const {port,pairId,key}=parseInvitation(message.invitation),nonce=id();
  try{
-  const r=await fetchImpl('http://127.0.0.1:'+port+'/handoff',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairId,box:envelope({action:'approved_selection',origin:message.origin,tabId:message.tabId,text:message.text,nonce},key)}),signal:AbortSignal.timeout(6000)});
+  const r=await fetchImpl('http://127.0.0.1:'+port+'/handoff',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairId,box:envelope({action:'approved_handoff',origin:message.origin,tabId:message.tabId,kind,...(kind==='text'?{text:message.text}:{}),nonce},key)}),signal:AbortSignal.timeout(6000)});
   if(!r.ok)throw Error('HANDOFF_DENIED');
   const body=await r.json(),answer=open(body.box,key,'response');
-  if(!fixedKeys(answer,['nonce','receiptId','origin','tabId','accepted'])||answer.nonce!==nonce||answer.accepted!==true||answer.origin!==message.origin||answer.tabId!==message.tabId||!validID(answer.receiptId))throw Error('HANDOFF_DENIED');
+  if(!fixedKeys(answer,['nonce','receiptId','origin','tabId','kind','accepted'])||answer.nonce!==nonce||answer.accepted!==true||answer.origin!==message.origin||answer.tabId!==message.tabId||answer.kind!==kind||!receiptID(answer.receiptId))throw Error('HANDOFF_DENIED');
   return {accepted:true,receiptId:answer.receiptId};
  }finally{key.fill(0)}
 }
@@ -90,7 +92,7 @@ export function handoffMcpTools(bridge,identity){
  if(!validIdentity(identity))throw Error('OWNER_SCOPE_DENIED');
  const call=(name,args={})=>{
   if(name==='uwee_approved_tabs'&&fixedKeys(args,[]))return bridge.list(identity);
-  if(name==='uwee_read_approved_selection'&&fixedKeys(args,['receiptId'])&&validID(args.receiptId))return bridge.consume(identity,args.receiptId);
+  if(name==='uwee_read_approved_selection'&&fixedKeys(args,['receiptId'])&&receiptID(args.receiptId))return bridge.consume(identity,args.receiptId);
   throw Error('TOOL_ARGUMENT_DENIED');
  };
  return {descriptors:[

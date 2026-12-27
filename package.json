@@ -47,6 +47,7 @@
     "./agent-session": "./src/agent-session.mjs",
     "./local-handoff": "./src/local-handoff.mjs",
     "./chrome-native": "./src/chrome-native.mjs",
-    "./handoff-mcp": "./src/handoff-mcp.mjs"
+    "./handoff-mcp": "./src/handoff-mcp.mjs",
+    "./dedicated-profile": "./src/dedicated-profile.mjs"
   }
 }

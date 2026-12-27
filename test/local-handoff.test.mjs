@@ -7,7 +7,7 @@ const identity={ownerId:'owner',tenantId:'tenant',workspaceId:'workspace',subjec
 const scope={identity,origin:'https://github.com',tabId:123};
 const extensionId='abcdefghijklmnopabcdefghijklmnop',extensionOrigin='chrome-extension://'+extensionId+'/';
 const text='Reviewed non-sensitive selection';
-const fixture=(invitation,changes={})=>({invitation,origin:scope.origin,tabId:scope.tabId,text,...changes});
+const fixture=(invitation,changes={})=>({invitation,origin:scope.origin,tabId:scope.tabId,kind:'text',text,...changes});
 test('native frame, extension identity, scoped encrypted receipt and one-time read',async()=>{
  const bridge=await createLocalHandoffBridge(scope);
  try{
@@ -63,4 +63,23 @@ test('stdio MCP exposes only approved receipt list and one-time read',async()=>{
  assert.deepEqual(result[2].tools.map(t=>t.name),['uwee_approved_tabs','uwee_read_approved_selection']);
  assert.ok(!JSON.stringify(result[3]).includes(text));assert.ok(JSON.stringify(result[4]).includes(text));assert.equal(result[5].isError,true);assert.equal(result[6].isError,true);
  }finally{bridge.close()}
+});
+
+test('metadata-only owner grant cannot elevate to content; list only explicitly delivered tab',async()=>{
+ const bridge=await createLocalHandoffBridge({...scope,kind:'metadata'});
+ try{const invitation=bridge.invitation();await assert.rejects(()=>sendNativeHandoff(fixture(invitation)));
+ const receipt=await sendNativeHandoff({invitation,origin:scope.origin,tabId:scope.tabId,kind:'metadata'});
+ assert.equal(bridge.list(identity)[0].kind,'metadata');assert.throws(()=>bridge.consume(identity,receipt.receiptId));
+ }finally{bridge.close()}
+});
+
+test('base64url receipt IDs with leading dash/underscore are valid, without broadening owner IDs',()=>{
+ const mock={list:()=>[],consume:(_,receiptId)=>({receiptId})};
+ const mcp=handoffMcpTools(mock,identity);
+ for(const first of ['-','_','A','9']){
+  const receiptId=first+'a'.repeat(31);
+  assert.deepEqual(mcp.call('uwee_read_approved_selection',{receiptId}),{receiptId});
+ }
+ assert.throws(()=>mcp.call('uwee_read_approved_selection',{receiptId:'a'.repeat(31)}));
+ assert.throws(()=>handoffMcpTools(mock,{...identity,ownerId:'-invalid'}));
 });
