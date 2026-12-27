@@ -1,0 +1,17 @@
+# Explicit open-tab grants and dedicated persistent-profile adapter
+
+The current extension uses only `activeTab`, `scripting`, session storage and optional native messaging. On a user click, **Approve tab** retains an origin/tab-only five-minute local grant. On reopening the popup, `chrome.tabs.get` verifies each previously approved tab is still open and its exact origin is still readable under Chrome's temporary permission; unavailable, closed, changed-origin or expired entries are dropped. It does not enumerate other tabs. Separate capture buttons allow the user to review selected text or up to 4,000 characters of eligible visible text. Form fields, editable and hidden surfaces, code/script blocks and likely credential-like text are excluded; this filter is not a guarantee, so explicit review remains mandatory before copying/sending. No full page source, cookies, password fields or network capture.
+
+The native relay invitation is independently bound to either metadata-only or reviewed text for a single exact approved tab and origin; metadata-only cannot elevate to text. The local MCP list returns only delivered metadata/receipt snapshots (not a live remote tab monitor), and only a text-authorized receipt can be consumed once. Users must approve each tab through Chrome; a native host may aggregate separately issued grants under the same verified owner authority, never all Chrome tabs.
+
+For a separate isolated agent browser, `uwee-local/dedicated-profile` defines the integration adapter for the existing native UWEE/desktop host. Trusted authority resolves an **opaque persistent profile handle** tied to the exact owner/tenant/workspace/subject. The vault must independently attest encrypted at rest, OS protected, isolated, not the default Chrome profile and no cookie export. The runtime opens an external user sign-in/MFA handoff with automation disconnected and no credential capture. Each connected service has its own authenticated readback and a separate operation approval prior to bounded read. Revocation fails closed even if profile cleanup needs repair. The adapter is tested with mocked runtime/authority; it deliberately cannot create an ordinary profile or invoke browser automation if these commissioned capabilities are absent.
+
+Do not use upstream profile name copying. Existing UWEE upstream agent-browser supports dedicated `--profile <path>` but must receive an owner-controlled protected isolated profile from the native vault, never a personal browser profile or exported state. No direct Google login in an embedded or automation-controlled user-agent. Use Google/OAuth connector first through an official external system browser, then dedicated profile user interaction only where provider permits. No raw profile paths or tokens to a model, no bypass of MFA or login challenges.
+
+Official sources:
+- https://developer.chrome.com/docs/extensions/develop/concepts/activeTab
+- https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+- https://agent-browser.dev/sessions
+- https://developers.google.com/identity/protocols/oauth2/policies
+
+Source review only; pending OS-backed persistent profile vault, signed native launcher on Windows/macOS, legitimate external sign-in handoff and per-origin verification, real extension acceptance, product authority binding. No profile creation, live login, provider configuration, or deployment was attempted.
