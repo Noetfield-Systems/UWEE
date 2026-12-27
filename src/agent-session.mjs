@@ -7,9 +7,9 @@ const identity=x=>x&&keys.every(k=>typeof x[k]==='string'&&key.test(x[k]));
 const same=(a,b)=>identity(a)&&identity(b)&&keys.every(k=>a[k]===b[k]);
 const sessionKey=x=>typeof x==='string'&&key.test(x);
 const transitions=Object.freeze({
- needs_signin:['needs_user_mfa','connected','revoked'],
- needs_user_mfa:['needs_signin','connected','revoked'],
- connected:['needs_signin','needs_user_mfa','revoked'],
+ needs_signin:['needs_signin','needs_user_mfa','connected','revoked'],
+ needs_user_mfa:['needs_user_mfa','needs_signin','connected','revoked'],
+ connected:['connected','needs_signin','needs_user_mfa','revoked'],
  revoked:[]
 });
 export function createSession({id,identity:who,origins,expiresAt},{now=Date.now()}={}){

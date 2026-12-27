@@ -1,0 +1,9 @@
+{
+  "name": "com.noetfield.uwee_handoff",
+  "description": "UWEE explicit local selection handoff",
+  "path": "<absolute path to reviewed native launcher>",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://<reviewed extension id>/"
+  ]
+}
