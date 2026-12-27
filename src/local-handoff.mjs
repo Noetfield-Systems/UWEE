@@ -4,6 +4,7 @@ import {exactHttpsOrigin} from './access-route.mjs';
 const b64=x=>Buffer.from(x).toString('base64url'),id=()=>b64(randomBytes(24));
 const MAX=24000,TTL=300000;
 const validID=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$/.test(x);
+const receiptID=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{32}$/.test(x);
 const keyFields=['ownerId','tenantId','workspaceId','subjectId'];
 const validIdentity=x=>x&&keyFields.every(k=>validID(x[k]));
 const same=(a,b)=>validIdentity(a)&&validIdentity(b)&&keyFields.every(k=>a[k]===b[k]);
@@ -83,7 +84,7 @@ export async function sendNativeHandoff(message,{fetchImpl=fetch}={}){
   const r=await fetchImpl('http://127.0.0.1:'+port+'/handoff',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairId,box:envelope({action:'approved_handoff',origin:message.origin,tabId:message.tabId,kind,...(kind==='text'?{text:message.text}:{}),nonce},key)}),signal:AbortSignal.timeout(6000)});
   if(!r.ok)throw Error('HANDOFF_DENIED');
   const body=await r.json(),answer=open(body.box,key,'response');
-  if(!fixedKeys(answer,['nonce','receiptId','origin','tabId','kind','accepted'])||answer.nonce!==nonce||answer.accepted!==true||answer.origin!==message.origin||answer.tabId!==message.tabId||answer.kind!==kind||!validID(answer.receiptId))throw Error('HANDOFF_DENIED');
+  if(!fixedKeys(answer,['nonce','receiptId','origin','tabId','kind','accepted'])||answer.nonce!==nonce||answer.accepted!==true||answer.origin!==message.origin||answer.tabId!==message.tabId||answer.kind!==kind||!receiptID(answer.receiptId))throw Error('HANDOFF_DENIED');
   return {accepted:true,receiptId:answer.receiptId};
  }finally{key.fill(0)}
 }
@@ -91,7 +92,7 @@ export function handoffMcpTools(bridge,identity){
  if(!validIdentity(identity))throw Error('OWNER_SCOPE_DENIED');
  const call=(name,args={})=>{
   if(name==='uwee_approved_tabs'&&fixedKeys(args,[]))return bridge.list(identity);
-  if(name==='uwee_read_approved_selection'&&fixedKeys(args,['receiptId'])&&validID(args.receiptId))return bridge.consume(identity,args.receiptId);
+  if(name==='uwee_read_approved_selection'&&fixedKeys(args,['receiptId'])&&receiptID(args.receiptId))return bridge.consume(identity,args.receiptId);
   throw Error('TOOL_ARGUMENT_DENIED');
  };
  return {descriptors:[

@@ -72,3 +72,14 @@ test('metadata-only owner grant cannot elevate to content; list only explicitly 
  assert.equal(bridge.list(identity)[0].kind,'metadata');assert.throws(()=>bridge.consume(identity,receipt.receiptId));
  }finally{bridge.close()}
 });
+
+test('base64url receipt IDs with leading dash/underscore are valid, without broadening owner IDs',()=>{
+ const mock={list:()=>[],consume:(_,receiptId)=>({receiptId})};
+ const mcp=handoffMcpTools(mock,identity);
+ for(const first of ['-','_','A','9']){
+  const receiptId=first+'a'.repeat(31);
+  assert.deepEqual(mcp.call('uwee_read_approved_selection',{receiptId}),{receiptId});
+ }
+ assert.throws(()=>mcp.call('uwee_read_approved_selection',{receiptId:'a'.repeat(31)}));
+ assert.throws(()=>handoffMcpTools(mock,{...identity,ownerId:'-invalid'}));
+});
