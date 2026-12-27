@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "UWEE • Use your Chrome tab",
+  "version": "0.1.0",
+  "description": "Explicit local handoff of user-selected page text; no passwords, cookies, or automatic upload.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

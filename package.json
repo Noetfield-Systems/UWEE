@@ -11,7 +11,8 @@
   "bin": {
     "uwee": "bin/uwee.mjs",
     "uwee-mcp": "bin/uwee-mcp.mjs",
-    "uwee-browser": "bin/uwee-browser.mjs"
+    "uwee-browser": "bin/uwee-browser.mjs",
+    "uwee-chrome-native": "bin/uwee-chrome-native.mjs"
   },
   "scripts": {
     "test": "node --test",
@@ -35,10 +36,18 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "chrome-handoff",
+    "native-host"
   ],
   "exports": {
     ".": "./src/index.mjs",
-    "./capsule": "./src/capsule.mjs"
+    "./capsule": "./src/capsule.mjs",
+    "./access-route": "./src/access-route.mjs",
+    "./agent-session": "./src/agent-session.mjs",
+    "./local-handoff": "./src/local-handoff.mjs",
+    "./chrome-native": "./src/chrome-native.mjs",
+    "./handoff-mcp": "./src/handoff-mcp.mjs",
+    "./dedicated-profile": "./src/dedicated-profile.mjs"
   }
 }
