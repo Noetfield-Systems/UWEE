@@ -48,6 +48,7 @@
     "./local-handoff": "./src/local-handoff.mjs",
     "./chrome-native": "./src/chrome-native.mjs",
     "./handoff-mcp": "./src/handoff-mcp.mjs",
-    "./dedicated-profile": "./src/dedicated-profile.mjs"
+    "./dedicated-profile": "./src/dedicated-profile.mjs",
+    "./managed-browser": "./src/managed-browser.mjs"
   }
 }
